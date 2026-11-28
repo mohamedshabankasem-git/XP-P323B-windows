@@ -1,45 +1,49 @@
-# XP-P323B Virtual Printer — implementation plan
+# XP-P323B Windows virtual printer
 
-## Goal
+## Current Windows 22H2-compatible implementation branch
 
-Install a Windows print queue named XP-P323B Virtual Printer. Word, Excel and other Windows applications submit normal print jobs to it. The queue hands each job to the existing XP-P323B desktop app, with preview-first by default and optional direct printing. The existing ESC/POS raster engine remains the only path that sends bytes to the physical printer.
+This branch replaces the Windows 11 24H2-only Print Support Virtual Printer MSIX as the default installation path with a loopback-only IPP software printer.
 
-## Selected architecture
+### Architecture
 
-Windows 11 24H2 (build 26100) or later, x64, using Microsoft's Print Support App v4 / Software Endpoint architecture packaged as MSIX.
+1. A pinned, MIT-licensed IPP server is published as a self-contained x64 sidecar.
+2. The server listens only on `http://127.0.0.1:631/ipp/print` and does not advertise itself through mDNS or expose a LAN endpoint.
+3. Windows registers a normal IPP queue named **XP-P323B Virtual Printer** using the inbox IPP class driver.
+4. Windows submits supported IPP document formats (PDF, PWG Raster, URF and common image formats) to the local server.
+5. The server converts supported raster formats to PDF and saves jobs in the current user's local application-data folder.
+6. The server launches the existing Flutter application with the resulting PDF path. The existing preview/direct-print preference and ESC/POS raster engine remain responsible for physical printing.
 
-1. The MSIX declares the Windows Print Support Virtual Printer workflow and registers the queue.
-2. A CsWinRT background task receives the OXPS print stream.
-3. PrintWorkflowUILauncher opens the PSA Job UI, which offers Continue and Cancel.
-4. On Continue, the task converts OXPS to PDF and stores it in the package-private LocalFolder.
-5. The task starts the package's full-trust broker.
-6. The broker claims each captured job, copies the PDF into the per-user XP-P323B staging directory, and launches the installed Flutter executable with the PDF path.
-7. Flutter's existing file-open flow loads the PDF and applies the persisted directPrintOnOpen setting. The existing ESC/POS raster engine and USB/Bluetooth bridge remain the physical output path.
+### Compatibility target
 
-## Current implementation in this branch
+- Windows 11 22H2 (build 22621) and later x64.
+- Does not require the Windows 11 24H2 Print Support Virtual Printer workflow.
+- Does not install or replace a third-party printer driver, print processor, or port monitor.
+- Does not modify the physical Xprinter XP-P323B queue or its USB001 port.
 
-- WinUI 3 / Windows App SDK PSA host.
-- Virtual-printer manifest entry, print capabilities and job UI activation.
-- Continue/Cancel UI for submitted print jobs.
-- OXPS-to-PDF conversion and package-private staging.
-- Packaged full-trust broker and per-user PDF handoff to Flutter.
-- Inno Setup writes the installed Flutter executable path to HKCU Software XP-P323B Windows / AppExePath.
-- Setup.exe packaging now includes the signed MSIX and package install/uninstall scripts. A signing script verifies the PFX subject matches CN=XP-P323B before building the combined installer.
-- Dedicated Windows CI workflow for MSIX compilation and unsigned artifact generation.
+### Third-party dependency
 
-## Known limitations and gates
+The IPP server source is checked out at the immutable commit recorded in `third_party/README.md`. The upstream MIT license and third-party notices are included in the installed sidecar directory. The end-user installer does not download executable code.
 
-- Source changes have not yet been validated by a successful Windows MSIX build. The current environment cannot run the Windows SDK/MSBuild toolchain.
-- The MSIX is unsigned. A trusted code-signing certificate matching the manifest Publisher is required before customer installation and Setup.exe integration.
-- Real queue registration and print-dialog submissions from Word, Excel, Notepad and Edge remain untested.
-- The Flutter direct-print preference requires a live physical printer connection in the Flutter process. Automatic restoration of the physical connection for a newly launched instance remains to be verified/implemented.
-- The broker handoff and cleanup logic need runtime tests for multiple jobs, interrupted launch, app-not-installed, malformed metadata and expired jobs.
-- The Inno Setup install/uninstall entries are authored but have not been executed against a signed package. A trusted publisher-matching PFX is still required.
+### Installation flow
 
-## Safety boundaries
+- Configure the IPP server for loopback-only HTTP, the XP-P323B queue name, the PDF jobs directory, and the Flutter post-process executable.
+- Start the hidden server in the interactive user's session.
+- Register the queue with `Add-Printer -IppURL http://127.0.0.1:631/ipp/print`.
+- Add a per-user Startup shortcut so the local IPP endpoint is available after sign-in.
+- On uninstall, remove only the queue named XP-P323B Virtual Printer and stop the IPP sidecar. The physical Xprinter queue is not touched.
 
-- Do not modify or replace the Xprinter physical printer driver.
-- Do not send Windows spooler OXPS/RAW bytes directly to the thermal printer.
-- Never silently install or trust an unsigned/self-signed package.
-- Uninstall must remove only the XP-P323B virtual printer package and its queue.
-- A successful Flutter build or MSIX compilation alone is not proof of end-to-end printing.
+### Verification gates
+
+A successful CI build only proves that the Flutter app, IPP sidecar, and Setup.exe compile and package. It does not prove that Windows 22H2 accepts the local IPP endpoint or that every client negotiates a supported document format.
+
+Required runtime checks on a clean Windows 11 22H2 machine:
+
+1. Install Setup.exe and verify `Get-Printer -Name 'XP-P323B Virtual Printer'`.
+2. Verify the queue uses Microsoft's inbox IPP driver and a local endpoint.
+3. Print from Notepad, Word, Edge and a PDF viewer.
+4. Confirm each accepted job creates a valid PDF and opens the existing Flutter preview.
+5. Test multi-page jobs, Arabic text, images, cancellation, repeated jobs and 24-hour cleanup.
+6. Test direct-print mode with the physical XP-P323B connected over USB and Bluetooth.
+7. Verify uninstall removes only the virtual queue and leaves the physical Xprinter queue and driver unchanged.
+
+The legacy MSIX implementation remains in `windows-virtual-printer/` for future Windows 11 24H2+ builds; it is no longer installed by this branch's Setup.exe.

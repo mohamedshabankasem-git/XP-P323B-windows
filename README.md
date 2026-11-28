@@ -80,3 +80,8 @@ https://www.xprintertech.com/kiosk-mecha/xp-p323b
 يسجل السكربت التطبيق ضمن **Open with** ويضيف اختصارًا إلى **Send to** للصور وPDF والملفات النصية. عند اختيار ملف، يفتح التطبيق الملف مباشرة في شاشة المعاينة. لا يغيّر التسجيل التطبيق الافتراضي للملفات.
 
 ملاحظة: هذا تكامل Windows Shell الكلاسيكي (Open with / Send to)، وليس تطبيق UWP يظهر كهدف داخل لوحة مشاركة Windows الحديثة.
+
+
+## Windows 11 22H2 virtual printer
+
+For Windows 11 22H2 and later, use the local IPP implementation on branch `feature/windows-22h2-legacy-virtual-printer`. It registers **XP-P323B Virtual Printer** through the inbox IPP class driver and forwards accepted jobs to the existing Flutter preview/print flow. The 24H2-only MSIX workflow remains available separately.

@@ -34,7 +34,6 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 
 [Files]
 Source: "..\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "..\build\windows\x64\runner\Release\IppPrinter\*"; DestDir: "{app}\IppPrinter"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\scripts\configure_ipp_virtual_printer.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\scripts\install_ipp_virtual_printer.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\scripts\uninstall_ipp_virtual_printer.ps1"; DestDir: "{app}"; Flags: ignoreversion

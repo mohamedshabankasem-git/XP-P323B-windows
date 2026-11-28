@@ -87,7 +87,7 @@ jobs:
           $required = @("msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll")
           foreach ($file in $required) { if (-not (Test-Path (Join-Path $releaseDir $file))) { throw "Missing runtime DLL: $file" } }
           foreach ($file in @("register_file_associations.ps1","unregister_file_associations.ps1","Register-File-Associations.bat","Unregister-File-Associations.bat")) {
-            Copy-Item (Join-Path "XP-P323B-windows/scripts" $file) $releaseDir -Force
+            Copy-Item (Join-Path "scripts" $file) $releaseDir -Force
           }
 
       - name: Set up .NET 10

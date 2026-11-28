@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: windows-22h2-ipp-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-windows-installer:
     runs-on: windows-latest
@@ -108,6 +112,38 @@ jobs:
           }
           Copy-Item "third_party/IppPrinter/LICENSE.txt" $output -Force
           Copy-Item "third_party/IppPrinter/THIRD-PARTY-NOTICES.md" $output -Force
+
+      - name: Smoke-test local IPP server
+        shell: pwsh
+        run: |
+          $serverDir = "XP-P323B-windows/build/windows/x64/runner/Release/IppPrinter"
+          $appExe = Join-Path $env:GITHUB_WORKSPACE "XP-P323B-windows/build/windows/x64/runner/Release/xp_p323b_windows.exe"
+          $jobsDir = Join-Path $env:RUNNER_TEMP "XP-P323B-IPP-SmokeJobs"
+          ./XP-P323B-windows/scripts/configure_ipp_virtual_printer.ps1 -ServerDirectory $serverDir -AppExePath $appExe -JobsDirectory $jobsDir
+          $exe = Join-Path $serverDir "IppPrinter.exe"
+          $process = Start-Process -FilePath $exe -WorkingDirectory $serverDir -PassThru -WindowStyle Hidden
+          try {
+            $deadline = [DateTime]::UtcNow.AddSeconds(30)
+            $listening = $false
+            while ([DateTime]::UtcNow -lt $deadline) {
+              if ($process.HasExited) { throw "IPP server exited during startup with code $($process.ExitCode)." }
+              $client = [System.Net.Sockets.TcpClient]::new()
+              try {
+                $task = $client.ConnectAsync("127.0.0.1", 631)
+                if ($task.Wait(500) -and $client.Connected) { $listening = $true; break }
+              } catch { } finally { $client.Dispose() }
+              Start-Sleep -Milliseconds 250
+            }
+            if (-not $listening) { throw "IPP server did not listen on 127.0.0.1:631 within 30 seconds." }
+            $response = Invoke-WebRequest -Uri "http://127.0.0.1:631/ipp/print" -UseBasicParsing -TimeoutSec 10
+            if ($response.StatusCode -ne 200 -or $response.Content -notmatch "IPP printer") {
+              throw "IPP endpoint smoke test returned an unexpected response."
+            }
+            Write-Host "IPP server smoke test passed: HTTP $($response.StatusCode)."
+          }
+          finally {
+            if ($process -and -not $process.HasExited) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
+          }
 
       - name: Install Inno Setup
         shell: pwsh

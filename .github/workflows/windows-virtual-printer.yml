@@ -88,6 +88,11 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Prepare pinned IPP server for local-only use
+        shell: pwsh
+        run: |
+          ./XP-P323B-windows/scripts/prepare_ipp_server.ps1 -SourceRoot "third_party/IppPrinter"
+
       - name: Publish pinned local IPP server
         shell: pwsh
         run: |

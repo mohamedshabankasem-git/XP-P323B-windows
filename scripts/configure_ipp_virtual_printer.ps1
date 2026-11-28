@@ -45,6 +45,7 @@ Set-JsonProperty -Target $config.Printer -Name "PostProcessArguments" -Value '"{
 if (-not $config.Kestrel) {
     Set-JsonProperty -Target $config -Name "Kestrel" -Value ([pscustomobject]@{})
 }
+Set-JsonProperty -Target $config.Kestrel -Name "Limits" -Value ([pscustomobject]@{ MaxRequestBodySize = 268435456 })
 Set-JsonProperty -Target $config.Kestrel -Name "Endpoints" -Value ([pscustomobject]@{
     Http = [pscustomobject]@{
         Url = "http://127.0.0.1:631"

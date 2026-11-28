@@ -1,10 +1,10 @@
-name: Windows 11 Virtual Printer and Installer
+name: Windows 22H2 IPP Virtual Printer and Installer
 
 on:
   push:
-    branches: [feature/windows11-virtual-printer-psa]
+    branches: [feature/windows-22h2-legacy-virtual-printer]
   pull_request:
-    branches: [main, feature/windows-file-picker-preview-print]
+    branches: [main, feature/windows11-virtual-printer-psa]
   workflow_dispatch:
 
 permissions:
@@ -14,8 +14,17 @@ jobs:
   build-windows-installer:
     runs-on: windows-latest
     steps:
-      - name: Checkout
+      - name: Checkout XP-P323B
         uses: actions/checkout@v4
+        with:
+          path: XP-P323B-windows
+
+      - name: Checkout pinned IPP server (MIT)
+        uses: actions/checkout@v4
+        with:
+          repository: danielklecha/IppPrinter
+          ref: 0461712fffdc18df40524636f5d90d7a0cedc513
+          path: third_party/IppPrinter
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -25,6 +34,7 @@ jobs:
 
       - name: Enable Windows desktop and generate runner
         shell: pwsh
+        working-directory: XP-P323B-windows
         run: |
           flutter config --enable-windows-desktop
           flutter create --platforms=windows --project-name xp_p323b_windows .
@@ -33,6 +43,7 @@ jobs:
 
       - name: Get dependencies and configure PDFium
         shell: pwsh
+        working-directory: XP-P323B-windows
         run: |
           flutter pub get
           if ($LASTEXITCODE -ne 0) { throw "flutter pub get failed." }
@@ -41,6 +52,7 @@ jobs:
 
       - name: Analyze and test Flutter app
         shell: pwsh
+        working-directory: XP-P323B-windows
         run: |
           flutter analyze
           if ($LASTEXITCODE -ne 0) { throw "Flutter analyze failed." }
@@ -49,14 +61,16 @@ jobs:
 
       - name: Build Flutter Windows release
         shell: pwsh
+        working-directory: XP-P323B-windows
         run: |
           flutter build windows --release
           if ($LASTEXITCODE -ne 0) { throw "Flutter Windows release build failed." }
 
-      - name: Bundle Visual C++ runtime and file association scripts
+      - name: Bundle Visual C++ runtime
         shell: pwsh
+        working-directory: XP-P323B-windows
         run: |
-          $releaseDir = Join-Path $env:GITHUB_WORKSPACE "build/windows/x64/runner/Release"
+          $releaseDir = Join-Path $env:GITHUB_WORKSPACE "XP-P323B-windows/build/windows/x64/runner/Release"
           $vswhere = Join-Path ([Environment]::GetFolderPath("ProgramFilesX86")) "Microsoft Visual Studio/Installer/vswhere.exe"
           if (-not (Test-Path $vswhere)) { throw "vswhere.exe was not found." }
           $vsInstall = & $vswhere -latest -products '*' -property installationPath
@@ -67,75 +81,40 @@ jobs:
           if (-not $crtDir) { throw "The x64 Visual C++ runtime was not found." }
           Copy-Item (Join-Path $crtDir.FullName "*") $releaseDir -Recurse -Force
           $required = @("msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll")
-          foreach ($dll in $required) { if (-not (Test-Path (Join-Path $releaseDir $dll))) { throw "Missing runtime DLL: $dll" } }
-          foreach ($file in @("register_file_associations.ps1","unregister_file_associations.ps1","Register-File-Associations.bat","Unregister-File-Associations.bat")) {
-            Copy-Item (Join-Path "scripts" $file) $releaseDir
-          }
+          foreach ($file in $required) { if (-not (Test-Path (Join-Path $releaseDir $file))) { throw "Missing runtime DLL: $file" } }
 
       - name: Set up .NET 10
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
 
-      - name: Set up MSBuild
-        uses: microsoft/setup-msbuild@v2
-
-      - name: Build Windows 11 virtual-printer MSIX
+      - name: Publish pinned local IPP server
         shell: pwsh
-        run: ./scripts/build_virtual_printer.ps1
+        run: |
+          $project = "third_party/IppPrinter/IppPrinter/IppPrinter.csproj"
+          $output = "XP-P323B-windows/build/windows/x64/runner/Release/IppPrinter"
+          dotnet publish $project --configuration Release --runtime win-x64 --self-contained true --output $output -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          if ($LASTEXITCODE -ne 0) { throw "IPP server publish failed." }
+          foreach ($required in @("IppPrinter.exe", "appsettings.json", "appsettings.Production.json")) {
+            if (-not (Test-Path (Join-Path $output $required))) { throw "IPP server publish output is missing $required." }
+          }
+          Copy-Item "third_party/IppPrinter/LICENSE.txt" $output -Force
+          Copy-Item "third_party/IppPrinter/THIRD-PARTY-NOTICES.md" $output -Force
 
       - name: Install Inno Setup
         shell: pwsh
         run: choco install innosetup --yes --no-progress
 
-      - name: Sign MSIX and create unified Setup.exe with temporary test certificate
+      - name: Build unified Setup.exe
         shell: pwsh
+        working-directory: XP-P323B-windows
         run: |
-          $password = [guid]::NewGuid().ToString("N") + "aA1!"
-          $cert = New-SelfSignedCertificate -Type Custom -Subject "CN=XP-P323B" -FriendlyName "XP-P323B CI Test Signing" -CertStoreLocation "Cert:\CurrentUser\My" -Provider "Microsoft Enhanced RSA and AES Cryptographic Provider" -KeySpec Signature -KeyAlgorithm RSA -KeyLength 2048 -KeyExportPolicy Exportable -KeyUsage DigitalSignature -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3","2.5.29.19={text}") -NotAfter (Get-Date).AddYears(1)
-          $pfx = Join-Path $env:RUNNER_TEMP "XP-P323B-TestSigning.pfx"
-          Export-PfxCertificate -Cert $cert -FilePath $pfx -Password (ConvertTo-SecureString -String $password -Force -AsPlainText) | Out-Null
-          $env:XP_P323B_SIGNING_PFX_BASE64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($pfx))
-          $env:XP_P323B_SIGNING_PFX_PASSWORD = $password
-          Add-Type -AssemblyName System.IO.Compression.FileSystem
-          $expectedIdentity = "XP323B.VirtualPrinter"
-          $expectedPublisher = "CN=XP-P323B"
-          $packageSearchRoots = @("artifacts/VirtualPrinterPackages", "windows-virtual-printer/PrintSupportApp/AppPackages")
-          $candidates = foreach ($root in $packageSearchRoots) {
-            if (Test-Path $root) { Get-ChildItem -Path $root -Filter *.msix -Recurse -File }
-          }
-          $candidates = @($candidates | Sort-Object FullName -Unique)
-          $msix = $null
-          foreach ($candidate in $candidates) {
-            $archive = [System.IO.Compression.ZipFile]::OpenRead($candidate.FullName)
-            try {
-              $entry = $archive.GetEntry("AppxManifest.xml")
-              if (-not $entry) { continue }
-              $reader = [IO.StreamReader]::new($entry.Open())
-              try { [xml]$manifest = $reader.ReadToEnd() } finally { $reader.Dispose() }
-              $identity = $manifest.Package.Identity
-              Write-Host "MSIX candidate: $($candidate.FullName) | Identity=$($identity.Name) | Publisher=$($identity.Publisher)"
-              if ($identity.Name -eq $expectedIdentity -and $identity.Publisher -eq $expectedPublisher) {
-                $msix = $candidate
-                break
-              }
-            } finally { $archive.Dispose() }
-          }
-          if (-not $msix) {
-            throw "The app MSIX (Identity=$expectedIdentity, Publisher=$expectedPublisher) was not found. Refusing to sign a dependency MSIX."
-          }
-          Write-Host "Selected virtual-printer package: $($msix.FullName)"
-          ./scripts/build_windows_installer.ps1 -MsixPath $msix.FullName
+          ./scripts/build_windows_installer.ps1
           if ($LASTEXITCODE -ne 0) { throw "Setup.exe build failed." }
-          # The installer script already removes the imported certificate. The original
-          # certificate may therefore no longer exist in CurrentUser\My; cleanup must be idempotent.
-          Remove-Item -LiteralPath $pfx -Force -ErrorAction SilentlyContinue
-          $certificatePath = "Cert:\CurrentUser\My\$($cert.Thumbprint)"
-          Get-Item -LiteralPath $certificatePath -ErrorAction SilentlyContinue |
-            Remove-Item -Force -ErrorAction SilentlyContinue
 
       - name: Verify installer output
         shell: pwsh
+        working-directory: XP-P323B-windows
         run: |
           $setup = "dist/XP-P323B-Setup.exe"
           if (-not (Test-Path $setup -PathType Leaf)) { throw "Setup.exe was not created." }
@@ -144,10 +123,10 @@ jobs:
           Get-FileHash $setup -Algorithm SHA256 | Format-List
           Write-Host "Verified $($file.FullName) ($($file.Length) bytes)"
 
-      - name: Upload unified Windows installer
+      - name: Upload Windows 22H2 installer
         uses: actions/upload-artifact@v4
         with:
-          name: XP-P323B-Setup-exe-test-signed
-          path: dist/XP-P323B-Setup.exe
+          name: XP-P323B-Windows-22H2-Setup
+          path: XP-P323B-windows/dist/XP-P323B-Setup.exe
           if-no-files-found: error
           retention-days: 14

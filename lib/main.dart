@@ -198,6 +198,7 @@ class _PrinterHomePageState extends State<PrinterHomePage> {
       }
       await windowManager.show();
       await windowManager.setSkipTaskbar(false);
+      if (!mounted) return;
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => PrintWorkspacePage(

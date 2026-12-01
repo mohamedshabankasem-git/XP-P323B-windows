@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:window_manager/window_manager.dart';
 import 'windows_printer_bridge.dart';
 import 'printer/print_document_loader.dart';
 import 'printer/print_workspace_page.dart';
@@ -64,8 +65,9 @@ class _PrinterHomePageState extends State<PrinterHomePage> {
     _preferencesReady = _loadPrintPreferences();
     final initialPath = widget.initialFilePath;
     if (initialPath != null && initialPath.trim().isNotEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _openDocumentFromPath(initialPath);
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        await windowManager.hide();
+        await _openDocumentFromPath(initialPath);
       });
     }
   }
@@ -191,8 +193,11 @@ class _PrinterHomePageState extends State<PrinterHomePage> {
           await _restoreSavedPrinterConnection();
         }
         await _printDocumentDirectly(document, paperWidth: _paperWidth);
+        await windowManager.destroy();
         return;
       }
+      await windowManager.show();
+      await windowManager.setSkipTaskbar(false);
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => PrintWorkspacePage(

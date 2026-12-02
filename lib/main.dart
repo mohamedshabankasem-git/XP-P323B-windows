@@ -151,6 +151,7 @@ class _PrinterHomePageState extends State<PrinterHomePage> {
 
   Future<void> _printTestPage() async {
     try {
+      await _preferencesReady;
       if (_connectedDevice == null) await _restoreSavedPrinterConnection();
       final width = _paperWidth;
       final page = img.Image(width: width, height: 260);

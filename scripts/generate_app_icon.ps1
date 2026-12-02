@@ -8,7 +8,12 @@ if (-not $magick) {
   if ($LASTEXITCODE -ne 0) { throw "ImageMagick installation failed." }
   $magick = Get-Command magick.exe -ErrorAction SilentlyContinue
 }
-if (-not $magick) { throw "ImageMagick magick.exe is unavailable." }
+if (-not $magick) {
+  $candidate = Get-ChildItem "$env:ProgramFiles\ImageMagick-*\magick.exe" -ErrorAction SilentlyContinue |
+    Sort-Object FullName -Descending | Select-Object -First 1
+  if ($candidate) { $magick = $candidate }
+}
+if (-not $magick) { throw "ImageMagick magick.exe is unavailable after installation." }
 
 $runnerResources = Join-Path $repoRoot "windows\runner\resources"
 $msixAssets = Join-Path $repoRoot "windows-virtual-printer\PrintSupportApp\Assets"

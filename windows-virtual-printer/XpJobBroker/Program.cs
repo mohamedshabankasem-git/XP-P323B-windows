@@ -70,16 +70,17 @@ internal static class Program
                             ? selectedWidth
                             : 384;
 
-                    // The virtual-printer path is a silent print workflow. Start the
-                    // Flutter process with the Windows hidden-window startup flag and
-                    // tell Dart to print this job directly, then terminate.
+                    var directPrint = Convert.ToInt32(Registry.GetValue(
+                        $@"HKEY_CURRENT_USER\{RegistryKeyPath}", "DirectPrintOnOpen", 0) ?? 0) != 0;
                     var start = new ProcessStartInfo(appExe)
                     {
-                        UseShellExecute = false,
-                        CreateNoWindow = true,
-                        WindowStyle = ProcessWindowStyle.Hidden,
+                        UseShellExecute = !directPrint,
+                        CreateNoWindow = directPrint,
+                        WindowStyle = directPrint ? ProcessWindowStyle.Hidden : ProcessWindowStyle.Normal,
                         WorkingDirectory = Path.GetDirectoryName(appExe)!,
-                        Arguments = "--direct-print-hidden --paper-width=" + paperWidth + " \"" + targetPath + "\""
+                        Arguments = directPrint
+                            ? "--direct-print-hidden --paper-width=" + paperWidth + " \"" + targetPath + "\""
+                            : "\"" + targetPath + "\""
                     };
                     var launched = Process.Start(start);
                     if (launched is null)

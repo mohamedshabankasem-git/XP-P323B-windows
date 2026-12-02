@@ -22,7 +22,6 @@
     <Application Id="App" Executable="$targetnametoken$.exe" EntryPoint="$targetentrypoint$" uap10:SupportsMultipleInstances="true">
       <uap:VisualElements DisplayName="XP-P323B Virtual Printer" Description="Windows 11 print workflow for XP-P323B" BackgroundColor="transparent" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png" />
       <Extensions>
-        <printsupport:Extension Category="windows.printSupportJobUI" EntryPoint="PrintSupportApp.App" />
         <printsupport2:Extension Category="windows.printSupportVirtualPrinterWorkflow" EntryPoint="Tasks.VirtualPrinterBackgroundTask">
           <printsupport2:PrintSupportVirtualPrinter DisplayName="XP-P323B Virtual Printer" PrinterUri="xpp323b:virtual-printer" PreferredInputFormat="application/oxps" PdcFile="Config\PrinterPdc.xml" />
         </printsupport2:Extension>

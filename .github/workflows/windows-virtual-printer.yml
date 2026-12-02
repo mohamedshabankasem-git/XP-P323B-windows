@@ -51,6 +51,12 @@ jobs:
           flutter test
           if ($LASTEXITCODE -ne 0) { throw "Flutter tests failed." }
 
+      # Re-apply the generated icon resources immediately before compilation.
+      # Flutter/plugin tooling can regenerate Runner.rc during dependency setup.
+      - name: Finalize Windows runner icon resources
+        shell: pwsh
+        run: ./scripts/generate_app_icon.ps1
+
       - name: Build Flutter Windows release
         shell: pwsh
         run: |

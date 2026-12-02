@@ -42,7 +42,9 @@ public sealed class VirtualPrinterBackgroundTask : IBackgroundTask
 
             var printTicket = args.GetJobPrintTicket();
             var ticketXml = printTicket.XmlNode.GetXml();
-            var paperWidth = ticketXml.Contains("Roll80mm", StringComparison.OrdinalIgnoreCase) ? 576 : 384;
+            var paperWidth = ticketXml.Contains("Roll80mm", StringComparison.OrdinalIgnoreCase)
+                ? 576
+                : ticketXml.Contains("Roll58mm400", StringComparison.OrdinalIgnoreCase) ? 400 : 384;
 
             jobId = Guid.NewGuid().ToString("N");
             var jobsFolder = await ApplicationData.Current.LocalFolder.CreateFolderAsync(

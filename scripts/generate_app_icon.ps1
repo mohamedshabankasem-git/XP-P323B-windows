@@ -46,17 +46,26 @@ if ($resourceText -match $iconPattern) {
 Set-Content -LiteralPath $runnerRc -Value $resourceText -Encoding utf8
 # Flutter 3.50.x may add a second BPP icon resource. Point it at the
 # primary icon as well, so the resource compiler never needs a separate file.
+# Normalize every reference to the legacy BPP icon filename, regardless of
+# the resource identifier used by the Flutter template. Matching only resource
+# identifiers containing "BPP" misses templates that bind bpp_icon.ico to
+# IDI_APP_ICON (or another identifier), which causes RC2135 during compilation.
 $resourceText = [regex]::Replace(
   $resourceText,
-  '(?im)(\w*BPP\w*\s+ICON\s+)"[^"]*bpp_icon\.ico"',
-  '$1"resources\app_icon.ico"'
+  '(?i)bpp_icon\.ico',
+  'app_icon.ico'
 )
 Set-Content -LiteralPath $runnerRc -Value $resourceText -Encoding utf8
+
 $verifiedResourceText = Get-Content -LiteralPath $runnerRc -Raw
 if ($verifiedResourceText -notmatch '(?im)IDI_APP_ICON\s+ICON\s+"resources\\app_icon\.ico"') {
   throw "Failed to configure Runner.rc to use resources\app_icon.ico."
 }
-if ($verifiedResourceText -match '(?im)bpp_icon\.ico') {
-  throw "Runner.rc still contains an unresolved bpp_icon.ico resource reference."
+if ($verifiedResourceText -match '(?i)bpp_icon\.ico') {
+  throw "Runner.rc still contains a legacy bpp_icon.ico reference."
 }
+if (-not (Test-Path -LiteralPath $ico -PathType Leaf)) {
+  throw "Generated application icon is missing: $ico"
+}
+Write-Host "Verified Runner.rc icon references and generated ICO: $ico"
 Write-Host "XP-P323B icon generated for Flutter Runner, installer and MSIX."

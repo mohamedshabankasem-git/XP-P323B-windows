@@ -2,6 +2,7 @@ $ErrorActionPreference = "Stop"
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 & (Join-Path $PSScriptRoot "generate_virtual_printer_assets.ps1")
+& (Join-Path $PSScriptRoot "generate_app_icon.ps1")
 
 $solution = Join-Path $repoRoot "windows-virtual-printer\PrintSupportApp\XP323B.VirtualPrinter.sln"
 if (-not (Test-Path $solution)) {

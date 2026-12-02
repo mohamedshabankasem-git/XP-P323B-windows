@@ -32,7 +32,7 @@ void main(List<String> args) {
   runApp(XpPrinterWindowsApp(
     initialFilePath: paths.isEmpty ? null : paths.first,
     hiddenDirectPrint: hiddenDirectPrint,
-    forcedPaperWidth: forcedPaperWidth == 384 || forcedPaperWidth == 576
+    forcedPaperWidth: const {384, 400, 576}.contains(forcedPaperWidth)
         ? forcedPaperWidth
         : null,
   ));

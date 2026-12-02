@@ -69,12 +69,12 @@ if (-not (Test-Path -LiteralPath $ico -PathType Leaf)) {
 }
 # Validate every ICO path in Runner.rc, not just the primary IDI_APP_ICON entry.
 # RC paths are relative to windows/runner and must exist before CMake invokes rc.exe.
-$iconReferences = [regex]::Matches($verifiedResourceText, '(?i)"([^"]+\\.ico)"')
+$iconReferences = [regex]::Matches($verifiedResourceText, '(?i)"([^"]+\.ico)"')
 if ($iconReferences.Count -eq 0) {
   throw "Runner.rc contains no quoted ICO resource paths."
 }
 foreach ($match in $iconReferences) {
-  $relativePath = $match.Groups[1].Value.Replace('/', '\\')
+  $relativePath = $match.Groups[1].Value.Replace('/', '\')
   $resolvedPath = Join-Path (Split-Path -Parent $runnerRc) $relativePath
   if (-not (Test-Path -LiteralPath $resolvedPath -PathType Leaf)) {
     throw "Runner.rc references a missing ICO resource: '$relativePath' (resolved: $resolvedPath)"

@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
+import 'package:image/image.dart' as img;
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -47,7 +50,7 @@ class PrinterHomePage extends StatefulWidget {
 }
 
 class _PrinterHomePageState extends State<PrinterHomePage> {
-  String _paper = '58 mm - 384 dots';
+  String _paper = '58 mm';
   String _connection = 'USB';
   String _language = 'العربية';
   String? _connectedDevice;
@@ -72,11 +75,7 @@ class _PrinterHomePageState extends State<PrinterHomePage> {
     }
   }
 
-  int get _paperWidth {
-    if (_paper == '58 mm - 400 dots') return 400;
-    if (_paper == '80 mm') return 576;
-    return 384;
-  }
+  int get _paperWidth => _paper == '80 mm' ? 576 : 384;
 
   Future<void> _loadPrintPreferences() async {
     final preferences = await SharedPreferences.getInstance();
@@ -142,6 +141,53 @@ class _PrinterHomePageState extends State<PrinterHomePage> {
     }
   }
 
+  Future<void> _printTestPage() async {
+    try {
+      if (_connectedDevice == null) {
+        throw StateError('اتصل بالطابعة أولاً قبل طباعة صفحة الاختبار.');
+      }
+      final width = _paperWidth;
+      final image = img.Image(width: width, height: 240);
+      img.fill(image, color: img.ColorRgb8(255, 255, 255));
+      img.drawRect(image, x1: 0, y1: 0, x2: width - 1, y2: 239,
+          color: img.ColorRgb8(0, 0, 0), thickness: 2);
+      img.drawLine(image, x1: 8, y1: 48, x2: width - 9, y2: 48,
+          color: img.ColorRgb8(0, 0, 0), thickness: 2);
+      img.drawString(image, 'XP-P323B TEST', x: 12, y: 14,
+          font: img.arial24, color: img.ColorRgb8(0, 0, 0));
+      img.drawString(image, 'ESC/POS RASTER', x: 12, y: 62,
+          font: img.arial14, color: img.ColorRgb8(0, 0, 0));
+      for (var i = 0; i < 8; i++) {
+        final x = 12 + i * ((width - 24) ~/ 8);
+        img.drawRect(image, x1: x, y1: 105, x2: x + 18, y2: 145,
+            color: img.ColorRgb8(0, 0, 0));
+      }
+      img.drawString(image, 'Paper: $_paper', x: 12, y: 180,
+          font: img.arial14, color: img.ColorRgb8(0, 0, 0));
+      final payload = await RasterPrint.imageToEscPosAsync(
+        img.encodePng(image),
+        maxWidth: width,
+        alignment: 'left',
+        mode: 'threshold',
+      );
+      final written = await WindowsPrinterBridge.write(payload);
+      if (written != payload.length) {
+        throw StateError('لم يتم إرسال صفحة الاختبار بالكامل.');
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تم إرسال صفحة الاختبار إلى الطابعة.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذر طباعة صفحة الاختبار: $error')),
+        );
+      }
+    }
+  }
+
   Future<void> _pickImage() async {
     await _pickAndOpen(allowed: const [
       'png', 'jpg', 'jpeg', 'bmp', 'gif', 'webp', 'tif', 'tiff',
@@ -194,7 +240,7 @@ class _PrinterHomePageState extends State<PrinterHomePage> {
         }
         await _printDocumentDirectly(document, paperWidth: _paperWidth);
         await windowManager.destroy();
-        return;
+        exit(0);
       }
       await windowManager.show();
       await windowManager.setSkipTaskbar(false);
@@ -545,16 +591,8 @@ class _PrinterHomePageState extends State<PrinterHomePage> {
                                 labelText: 'عرض الورق',
                                 border: OutlineInputBorder()),
                             items: const [
-                              DropdownMenuItem(
-                                  value: '58 mm - 384 dots',
-                                  child: Text('58 مم - 384 نقطة')),
-                              DropdownMenuItem(
-                                  value: '58 mm - 400 dots',
-                                  child: Text('58 مم - 400 نقطة')),
-                              DropdownMenuItem(
-                                  value: '80 mm',
-                                  child: Text(
-                                      '80 مم (حد الطباعة الفعلي 576 نقطة)')),
+                              DropdownMenuItem(value: '58 mm', child: Text('58 مم')),
+                              DropdownMenuItem(value: '80 mm', child: Text('80 مم')),
                             ],
                             onChanged: (value) {
                               if (value != null) setState(() => _paper = value);
@@ -568,7 +606,15 @@ class _PrinterHomePageState extends State<PrinterHomePage> {
                             subtitle: Text(
                                 'يتم إرسال بيانات ESC/POS Raster مباشرة عبر اتصال الطابعة المحدد.'),
                           ),
-                          const Divider(),
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              onPressed: _connectedDevice == null ? null : _printTestPage,
+                              icon: const Icon(Icons.receipt_long),
+                              label: const Text('طباعة صفحة اختبار'),
+                            ),
+                          ),
                           const Divider(),
                           SwitchListTile(
                             contentPadding: EdgeInsets.zero,

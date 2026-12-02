@@ -14,6 +14,7 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=admin
 ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
+MinVersion=10.0.26100
 OutputDir=..\dist
 OutputBaseFilename=XP-P323B-Setup
 Compression=lzma2

@@ -13,9 +13,9 @@ if ($cmake -notmatch '"xp_printer_bridge.cpp"') {
   Set-Content -Path $cmakePath -Value $cmake -Encoding utf8
 }
 if ($cmake -notmatch 'winspool\.lib') {
-  Add-Content -Path $cmakePath -Value ($newline + 'target_link_libraries(\${BINARY_NAME} PRIVATE winspool.lib advapi32.lib setupapi.lib)' + $newline) -Encoding utf8
+  Add-Content -Path $cmakePath -Value ($newline + 'target_link_libraries(${BINARY_NAME} PRIVATE winspool.lib advapi32.lib setupapi.lib)' + $newline) -Encoding utf8
 } elseif ($cmake -notmatch 'setupapi\.lib') {
-  Add-Content -Path $cmakePath -Value ($newline + 'target_link_libraries(\${BINARY_NAME} PRIVATE setupapi.lib)' + $newline) -Encoding utf8
+  Add-Content -Path $cmakePath -Value ($newline + 'target_link_libraries(${BINARY_NAME} PRIVATE setupapi.lib)' + $newline) -Encoding utf8
 }
 $window = Get-Content -Raw $windowPath
 if ($window -notmatch '#include "xp_printer_bridge.h"') {
@@ -46,7 +46,7 @@ if ($window -notmatch [regex]::Escape($hiddenGuard)) {
     $showPattern = '(?m)^([ \t]*)(?:::)?ShowWindow\(window_handle_,\s*SW_[A-Z_]+\);'
     if ($win32Window -notmatch $showPattern) { throw "Could not locate the native ShowWindow(window_handle_, SW_...) call." }
     if ($win32Window -notmatch '#include <cwchar>') {
-      $win32Window = $win32Window -replace '(?m)^(#include [^\r\n]+)', ('$1' + $newline + '#include <cwchar>'), 1
+      $win32Window = [regex]::Replace($win32Window, '(?m)^(#include [^\r\n]+)', ('$1' + $newline + '#include <cwchar>'), 1)
     }
     $win32Window = [regex]::Replace($win32Window, $showPattern, {
       param($match)

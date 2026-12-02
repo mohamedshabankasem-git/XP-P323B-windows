@@ -33,6 +33,10 @@ jobs:
         shell: pwsh
         run: ./scripts/configure_windows_bridge.ps1
 
+      - name: Generate unified XP-P323B application icon
+        shell: pwsh
+        run: ./scripts/generate_app_icon.ps1
+
       - name: Get dependencies
         run: flutter pub get
 
@@ -59,8 +63,9 @@ jobs:
             throw "Windows release directory was not found: $releaseDir"
           }
 
-          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          if (-not (Test-Path $vswhere)) {
+          $programFilesX86 = [Environment]::GetFolderPath("ProgramFilesX86")
+          $vswhere = Join-Path $programFilesX86 "Microsoft Visual Studio/Installer/vswhere.exe"
+          if ([string]::IsNullOrWhiteSpace($programFilesX86) -or -not (Test-Path -LiteralPath $vswhere)) {
             throw "vswhere.exe was not found; cannot locate the Visual C++ runtime."
           }
 

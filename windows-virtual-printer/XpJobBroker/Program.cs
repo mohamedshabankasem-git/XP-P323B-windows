@@ -65,11 +65,16 @@ internal static class Program
                     var targetPath = Path.Combine(staging, id + ".pdf");
                     File.Copy(sourcePath, targetPath, overwrite: true);
 
+                    // The virtual-printer path is a silent print workflow. Start the
+                    // Flutter process with the Windows hidden-window startup flag and
+                    // tell Dart to print this job directly, then terminate.
                     var start = new ProcessStartInfo(appExe)
                     {
-                        UseShellExecute = true,
+                        UseShellExecute = false,
+                        CreateNoWindow = true,
+                        WindowStyle = ProcessWindowStyle.Hidden,
                         WorkingDirectory = Path.GetDirectoryName(appExe)!,
-                        Arguments = "\"" + targetPath + "\""
+                        Arguments = "--direct-print-hidden \"" + targetPath + "\""
                     };
                     var launched = Process.Start(start);
                     if (launched is null)

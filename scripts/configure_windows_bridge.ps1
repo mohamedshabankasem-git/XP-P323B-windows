@@ -17,6 +17,22 @@ if ($cmake -notmatch 'winspool\.lib') {
 } elseif ($cmake -notmatch 'setupapi\.lib') {
   Add-Content -Path $cmakePath -Value ($newline + 'target_link_libraries(${BINARY_NAME} PRIVATE setupapi.lib)' + $newline) -Encoding utf8
 }
+
+# Runner.rc resolves resource paths from the generated runner build directory.
+# Copy both icon names there during CMake configure, before the RC compiler runs.
+$iconResourceCopy = @'
+# XP-P323B: stage shared icons where the Windows resource compiler resolves them.
+file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/resources")
+foreach(_xp_icon app_icon.ico bpp_icon.ico)
+  set(_xp_icon_source "${CMAKE_CURRENT_SOURCE_DIR}/resources/${_xp_icon}")
+  if(EXISTS "${_xp_icon_source}")
+    configure_file("${_xp_icon_source}" "${CMAKE_CURRENT_BINARY_DIR}/resources/${_xp_icon}" COPYONLY)
+  endif()
+endforeach()
+'@
+if ($cmake -notmatch 'XP-P323B: stage shared icons') {
+  Add-Content -Path $cmakePath -Value ($newline + $iconResourceCopy + $newline) -Encoding utf8
+}
 $window = Get-Content -Raw $windowPath
 if ($window -notmatch '#include "xp_printer_bridge.h"') {
   $window = $window.Replace('#include "flutter_window.h"', '#include "flutter_window.h"' + $newline + $newline + '#include "xp_printer_bridge.h"')

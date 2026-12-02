@@ -199,7 +199,7 @@ class _PrinterHomePageState extends State<PrinterHomePage> {
           font: img.arial14, x: 8, y: 38, color: img.ColorRgb8(0, 0, 0));
       img.drawLine(page, x1: 8, y1: 66, x2: width - 8, y2: 66,
           color: img.ColorRgb8(0, 0, 0), thickness: 2);
-      img.drawString(page, 'Paper width: ${width} dots',
+      img.drawString(page, 'Paper width: $width dots',
           font: img.arial14, x: 8, y: 82, color: img.ColorRgb8(0, 0, 0));
       for (var x = 8; x < width - 8; x += 12) {
         img.drawLine(page, x1: x, y1: 132, x2: x, y2: 205,

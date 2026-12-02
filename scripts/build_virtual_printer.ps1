@@ -33,7 +33,7 @@ if (-not (Test-Path $brokerProject)) {
 if (Test-Path $brokerPublish) {
   Remove-Item -Path $brokerPublish -Recurse -Force
 }
-& dotnet publish $brokerProject --configuration Release --runtime win-x64 --self-contained false --output $brokerPublish
+& dotnet publish $brokerProject --configuration Release --runtime win-x64 --self-contained true --output $brokerPublish
 if ($LASTEXITCODE -ne 0) {
   throw "XpJobBroker publish failed with exit code $LASTEXITCODE."
 }

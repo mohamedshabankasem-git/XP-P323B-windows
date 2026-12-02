@@ -2,24 +2,24 @@ $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $svg = Join-Path $repoRoot "assets\app_icon.svg"
 if (-not (Test-Path -LiteralPath $svg -PathType Leaf)) { throw "XP-P323B SVG icon is missing: $svg" }
-$magick = Get-Command magick.exe -ErrorAction SilentlyContinue
-if (-not $magick) {
+$magickPath = (Get-Command magick.exe -ErrorAction SilentlyContinue).Source
+if (-not $magickPath) {
   choco install imagemagick --yes --no-progress
   if ($LASTEXITCODE -ne 0) { throw "ImageMagick installation failed." }
-  $magick = Get-Command magick.exe -ErrorAction SilentlyContinue
+  $magickPath = (Get-Command magick.exe -ErrorAction SilentlyContinue).Source
 }
-if (-not $magick) {
+if (-not $magickPath) {
   $candidate = Get-ChildItem "$env:ProgramFiles\ImageMagick-*\magick.exe" -ErrorAction SilentlyContinue |
     Sort-Object FullName -Descending | Select-Object -First 1
-  if ($candidate) { $magick = $candidate }
+  if ($candidate) { $magickPath = $candidate.FullName }
 }
-if (-not $magick) { throw "ImageMagick magick.exe is unavailable after installation." }
+if (-not $magickPath) { throw "ImageMagick magick.exe is unavailable after installation." }
 
 $runnerResources = Join-Path $repoRoot "windows\runner\resources"
 $msixAssets = Join-Path $repoRoot "windows-virtual-printer\PrintSupportApp\Assets"
 New-Item -ItemType Directory -Force -Path $runnerResources,$msixAssets,(Join-Path $repoRoot "assets") | Out-Null
 $ico = Join-Path $runnerResources "app_icon.ico"
-& $magick.Source -background none $svg -define "icon:auto-resize=256,128,64,48,32,16" $ico
+& $magickPath -background none $svg -define "icon:auto-resize=256,128,64,48,32,16" $ico
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path $ico -PathType Leaf)) { throw "Failed to generate Windows application ICO." }
 Copy-Item -LiteralPath $ico -Destination (Join-Path $repoRoot "assets\app_icon.ico") -Force
 

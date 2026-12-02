@@ -42,6 +42,14 @@ jobs:
         run: |
           flutter config --enable-windows-desktop
           flutter create --platforms=windows --project-name xp_p323b_windows .
+          choco install imagemagick --no-progress -y
+          $svg = Join-Path $env:GITHUB_WORKSPACE "XP-P323B-windows/assets/app_icon.svg"
+          $ico = Join-Path $env:GITHUB_WORKSPACE "XP-P323B-windows/windows/runner/resources/app_icon.ico"
+          if (-not (Test-Path $svg)) { throw "Shared SVG icon is missing: $svg" }
+          New-Item -ItemType Directory -Force -Path (Split-Path $ico -Parent) | Out-Null
+          magick -background none $svg -define icon:auto-resize=256,128,64,48,32,16 $ico
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $ico)) { throw "Failed to generate Windows ICO." }
+          Copy-Item $ico (Join-Path $env:GITHUB_WORKSPACE "XP-P323B-windows/assets/app_icon.ico") -Force
           if ($LASTEXITCODE -ne 0) { throw "Flutter Windows runner generation failed." }
           ./scripts/configure_windows_bridge.ps1
 

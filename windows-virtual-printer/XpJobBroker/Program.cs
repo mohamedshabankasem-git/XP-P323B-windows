@@ -66,7 +66,7 @@ internal static class Program
                     File.Copy(sourcePath, targetPath, overwrite: true);
                     var paperWidth = root.TryGetProperty("paperWidth", out var widthElement) &&
                         widthElement.TryGetInt32(out var selectedWidth) &&
-                        (selectedWidth == 384 || selectedWidth == 576)
+                        (selectedWidth == 384 || selectedWidth == 400 || selectedWidth == 576)
                             ? selectedWidth
                             : 384;
 

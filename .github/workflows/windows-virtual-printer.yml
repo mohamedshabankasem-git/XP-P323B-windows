@@ -94,7 +94,7 @@ jobs:
           }
 
           foreach ($match in $iconRefs) {
-            $relativePath = $match.Groups[1].Value.Replace('/', '\\')
+            $relativePath = $match.Groups[1].Value.Replace('/', '\')
             $resolvedPath = Join-Path $runnerDir $relativePath
             if (-not (Test-Path -LiteralPath $resolvedPath -PathType Leaf)) {
               throw "Runner.rc references a missing ICO resource: '$relativePath' (resolved: $resolvedPath)"

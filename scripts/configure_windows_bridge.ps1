@@ -37,9 +37,16 @@ if ($window -notmatch 'direct-print-hidden') {
   if ($window -notmatch '#include <cwchar>') {
     $window = $window.Replace('#include "flutter_window.h"', '#include "flutter_window.h"' + "`r`n#include <cwchar>")
   }
-  $showCall = '::ShowWindow(GetHandle(), SW_SHOWNORMAL);'
-  if (-not $window.Contains($showCall)) { throw "Could not locate FlutterWindow::ShowWindow call to configure hidden printing." }
-  $window = $window.Replace($showCall, 'if (wcsstr(::GetCommandLineW(), L"--direct-print-hidden") == nullptr) {' + "`r`n    " + $showCall + "`r`n  }")
+  # Flutter's generated runner delegates visibility to Win32Window::Show().
+  # Guard that call here; the generated FlutterWindow implementation does not
+  # contain a direct ::ShowWindow(GetHandle(), ...) invocation.
+  $showCall = '  Win32Window::Show();'
+  if (-not $window.Contains($showCall)) {
+    throw "Could not locate Win32Window::Show() in FlutterWindow::Show() to configure hidden printing."
+  }
+  $replacement = '  if (wcsstr(::GetCommandLineW(), L"--direct-print-hidden") == nullptr) {' + "`r`n" +
+    '    Win32Window::Show();' + "`r`n" + '  }'
+  $window = $window.Replace($showCall, $replacement)
 }
 Set-Content -Path $windowPath -Value $window -Encoding utf8
 

@@ -31,6 +31,16 @@ if ($window -notmatch 'RegisterXpPrinterBridge') {
   if (-not $window.Contains($needle)) { throw "Could not locate RegisterPlugins in flutter_window.cpp." }
   $window = $window.Replace($needle, $needle + "`r`n  RegisterXpPrinterBridge(flutter_controller_->engine()->messenger());")
 }
+# Suppress the native Flutter top-level window for silent virtual-printer jobs.
+# The Dart entry point receives the same flag and performs the ESC/POS print before exit.
+if ($window -notmatch 'direct-print-hidden') {
+  if ($window -notmatch '#include <cwchar>') {
+    $window = $window.Replace('#include "flutter_window.h"', '#include "flutter_window.h"' + "`r`n#include <cwchar>")
+  }
+  $showCall = '::ShowWindow(GetHandle(), SW_SHOWNORMAL);'
+  if (-not $window.Contains($showCall)) { throw "Could not locate FlutterWindow::ShowWindow call to configure hidden printing." }
+  $window = $window.Replace($showCall, 'if (wcsstr(::GetCommandLineW(), L"--direct-print-hidden") == nullptr) {' + "`r`n    " + $showCall + "`r`n  }")
+}
 Set-Content -Path $windowPath -Value $window -Encoding utf8
 
-Write-Host "XP-P323B native Windows bridge integrated into generated Flutter runner."
+Write-Host "XP-P323B native Windows bridge and silent-print window mode integrated."

@@ -29,10 +29,11 @@ UninstallDisplayIcon={app}\{#MyAppExeName}
 [Code]
 function IsWindowsBuild26100OrNewer: Boolean;
 var
-  Major, Minor, Build: Cardinal;
+  Version: TWindowsVersion;
 begin
-  Result := GetWindowsVersionEx(Major, Minor, Build) and
-    ((Major > 10) or ((Major = 10) and (Build >= 26100)));
+  GetWindowsVersionEx(Version);
+  Result := (Version.Major > 10) or
+    ((Version.Major = 10) and (Version.Build >= 26100));
 end;
 
 [Languages]

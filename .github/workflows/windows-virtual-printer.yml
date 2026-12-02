@@ -31,6 +31,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Flutter Windows runner generation failed." }
           ./scripts/configure_windows_bridge.ps1
 
+      - name: Generate shared XP-P323B application icon
+        shell: pwsh
+        run: ./scripts/generate_app_icon.ps1
+
       - name: Get dependencies and configure PDFium
         shell: pwsh
         run: |
@@ -83,6 +87,10 @@ jobs:
       - name: Build Windows 11 virtual-printer MSIX
         shell: pwsh
         run: ./scripts/build_virtual_printer.ps1
+
+      - name: Restore shared icon assets after MSIX asset preparation
+        shell: pwsh
+        run: ./scripts/generate_app_icon.ps1
 
       - name: Install Inno Setup
         shell: pwsh

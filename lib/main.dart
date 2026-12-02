@@ -1,9 +1,12 @@
+import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:image/image.dart' as img;
 import 'windows_printer_bridge.dart';
 import 'printer/print_document_loader.dart';
 import 'printer/print_workspace_page.dart';
@@ -13,15 +16,20 @@ const _driverPage = 'https://www.xprintertech.com/kiosk-mecha/xp-p323b';
 
 void main(List<String> args) {
   WidgetsFlutterBinding.ensureInitialized();
+  const hiddenFlag = '--direct-print-hidden';
+  final hiddenDirectPrint = args.contains(hiddenFlag);
+  final paths = args.where((arg) => !arg.startsWith('--')).toList();
   runApp(XpPrinterWindowsApp(
-    initialFilePath: args.isEmpty ? null : args.first,
+    initialFilePath: paths.isEmpty ? null : paths.first,
+    hiddenDirectPrint: hiddenDirectPrint,
   ));
 }
 
 class XpPrinterWindowsApp extends StatelessWidget {
-  const XpPrinterWindowsApp({super.key, this.initialFilePath});
+  const XpPrinterWindowsApp({super.key, this.initialFilePath, this.hiddenDirectPrint = false});
 
   final String? initialFilePath;
+  final bool hiddenDirectPrint;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -32,14 +40,15 @@ class XpPrinterWindowsApp extends StatelessWidget {
           colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1769AA)),
           scaffoldBackgroundColor: const Color(0xFFF4F6F8),
         ),
-        home: PrinterHomePage(initialFilePath: initialFilePath),
+        home: PrinterHomePage(initialFilePath: initialFilePath, hiddenDirectPrint: hiddenDirectPrint),
       );
 }
 
 class PrinterHomePage extends StatefulWidget {
-  const PrinterHomePage({super.key, this.initialFilePath});
+  const PrinterHomePage({super.key, this.initialFilePath, this.hiddenDirectPrint = false});
 
   final String? initialFilePath;
+  final bool hiddenDirectPrint;
 
   @override
   State<PrinterHomePage> createState() => _PrinterHomePageState();
@@ -133,10 +142,54 @@ class _PrinterHomePageState extends State<PrinterHomePage> {
         throw StateError('لم يتم إرسال الصفحة ${index + 1} بالكامل.');
       }
     }
-    if (mounted) {
+    if (mounted && !widget.hiddenDirectPrint) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('تم إرسال الملف مباشرة إلى الطابعة.')),
       );
+    }
+  }
+
+  Future<void> _printTestPage() async {
+    try {
+      if (_connectedDevice == null) await _restoreSavedPrinterConnection();
+      final width = _paperWidth;
+      final page = img.Image(width: width, height: 260);
+      img.fill(page, color: img.ColorRgb8(255, 255, 255));
+      img.drawString(page, 'XP-P323B TEST PAGE',
+          font: img.arial14, x: 8, y: 12, color: img.ColorRgb8(0, 0, 0));
+      img.drawString(page, 'ESC/POS RASTER',
+          font: img.arial14, x: 8, y: 38, color: img.ColorRgb8(0, 0, 0));
+      img.drawLine(page, x1: 8, y1: 66, x2: width - 8, y2: 66,
+          color: img.ColorRgb8(0, 0, 0), thickness: 2);
+      img.drawString(page, 'Paper width: ${width} dots',
+          font: img.arial14, x: 8, y: 82, color: img.ColorRgb8(0, 0, 0));
+      for (var x = 8; x < width - 8; x += 12) {
+        img.drawLine(page, x1: x, y1: 132, x2: x, y2: 205,
+            color: img.ColorRgb8(0, 0, 0), thickness: 4);
+      }
+      img.drawString(page, '0123456789  ABCDEFG',
+          font: img.arial14, x: 8, y: 222, color: img.ColorRgb8(0, 0, 0));
+      final payload = await RasterPrint.imageToEscPosAsync(
+        img.encodePng(page),
+        maxWidth: width,
+        alignment: 'left',
+        mode: 'threshold',
+      );
+      final written = await WindowsPrinterBridge.write(payload);
+      if (written != payload.length) {
+        throw StateError('لم يتم إرسال صفحة الاختبار بالكامل.');
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تم إرسال صفحة الاختبار إلى الطابعة.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذرت طباعة صفحة الاختبار: $error')),
+        );
+      }
     }
   }
 
@@ -186,11 +239,15 @@ class _PrinterHomePageState extends State<PrinterHomePage> {
         paperWidth: _paperWidth,
       );
       if (!mounted) return;
-      if (_directPrintOnOpen) {
+      if (_directPrintOnOpen || widget.hiddenDirectPrint) {
         if (_connectedDevice == null) {
           await _restoreSavedPrinterConnection();
         }
         await _printDocumentDirectly(document, paperWidth: _paperWidth);
+        if (widget.hiddenDirectPrint) {
+          await WindowsPrinterBridge.disconnect();
+          exit(0);
+        }
         return;
       }
       await Navigator.of(context).push(
@@ -204,6 +261,16 @@ class _PrinterHomePageState extends State<PrinterHomePage> {
         ),
       );
     } catch (error) {
+      if (widget.hiddenDirectPrint) {
+        try {
+          final root = Platform.environment['LOCALAPPDATA'] ?? Directory.systemTemp.path;
+          final logDir = Directory('$root\\XP-P323B\\Logs');
+          await logDir.create(recursive: true);
+          await File('${logDir.path}\\virtual-printer-direct-print.log').writeAsString(
+            '[${DateTime.now().toIso8601String()}] $error\\n', mode: FileMode.append);
+        } catch (_) {}
+        exit(1);
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('تعذر تجهيز الملف للطباعة: $error')),
@@ -555,6 +622,15 @@ class _PrinterHomePageState extends State<PrinterHomePage> {
                             },
                           ),
                           const SizedBox(height: 14),
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              onPressed: _printTestPage,
+                              icon: const Icon(Icons.print_outlined),
+                              label: const Text('طباعة صفحة اختبار'),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
                           const ListTile(
                             contentPadding: EdgeInsets.zero,
                             leading: Icon(Icons.receipt_long),

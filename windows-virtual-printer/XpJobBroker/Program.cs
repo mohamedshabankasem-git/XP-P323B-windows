@@ -64,6 +64,11 @@ internal static class Program
 
                     var targetPath = Path.Combine(staging, id + ".pdf");
                     File.Copy(sourcePath, targetPath, overwrite: true);
+                    var paperWidth = root.TryGetProperty("paperWidth", out var widthElement) &&
+                        widthElement.TryGetInt32(out var selectedWidth) &&
+                        (selectedWidth == 384 || selectedWidth == 576)
+                            ? selectedWidth
+                            : 384;
 
                     // The virtual-printer path is a silent print workflow. Start the
                     // Flutter process with the Windows hidden-window startup flag and
@@ -74,7 +79,7 @@ internal static class Program
                         CreateNoWindow = true,
                         WindowStyle = ProcessWindowStyle.Hidden,
                         WorkingDirectory = Path.GetDirectoryName(appExe)!,
-                        Arguments = "--direct-print-hidden \"" + targetPath + "\""
+                        Arguments = "--direct-print-hidden --paper-width=" + paperWidth + " \"" + targetPath + "\""
                     };
                     var launched = Process.Start(start);
                     if (launched is null)

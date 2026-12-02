@@ -34,15 +34,8 @@ public sealed class VirtualPrinterBackgroundTask : IBackgroundTask
 
         try
         {
-            var uiResult = await args.UILauncher.LaunchAndCompleteUIAsync();
-            if (uiResult == PrintWorkflowUICompletionStatus.UserCanceled)
-            {
-                status = PrintWorkflowSubmittedStatus.Canceled;
-                return;
-            }
-            if (uiResult != PrintWorkflowUICompletionStatus.Completed)
-                throw new InvalidOperationException($"Print UI failed: {uiResult}");
-
+            // Direct-print mode deliberately skips the Print Support UI. The
+            // converted document is handed to the hidden Flutter process by the broker.
             var contentType = args.SourceContent.ContentType;
             if (!string.Equals(contentType, "application/oxps", StringComparison.OrdinalIgnoreCase))
                 throw new NotSupportedException($"Unsupported print payload: {contentType}");

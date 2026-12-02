@@ -57,48 +57,50 @@ if (-not (Test-Path -LiteralPath $runnerRc -PathType Leaf)) {
   throw "Flutter Runner.rc was not generated."
 }
 
-$resourceText = Get-Content -LiteralPath $runnerRc -Raw
 $iconResourceLine = 'IDI_APP_ICON ICON "resources/app_icon.ico"'
 
-# Replace every ICO declaration to avoid duplicate numeric GROUP_ICON resources.
-$resourceText = [regex]::Replace(
-  $resourceText,
-  '(?im)^\s*[^\r\n]+\s+ICON\s+[^\r\n]*\.ico[^\r\n]*(?:\r?\n)?',
-  ''
+# Work line-by-line: PowerShell/.NET \s also matches newline characters, which
+# made the previous multiline count unreliable on generated Flutter Runner.rc files.
+$resourceLines = @(Get-Content -LiteralPath $runnerRc)
+$resourceLines = @(
+  $resourceLines | Where-Object {
+    $_ -notmatch '^\s*\S+\s+ICON\s+".*\.ico"\s*$'
+  }
 )
-$resourceText = $resourceText.TrimEnd() + [Environment]::NewLine +
-  $iconResourceLine + [Environment]::NewLine
-Set-Content -LiteralPath $runnerRc -Value $resourceText -Encoding utf8
+$resourceLines += $iconResourceLine
+Set-Content -LiteralPath $runnerRc -Value ($resourceLines -join [Environment]::NewLine) -Encoding utf8
 
-$verifiedResourceText = Get-Content -LiteralPath $runnerRc -Raw
-$iconDeclarations = [regex]::Matches(
-  $verifiedResourceText,
-  '(?im)^\s*[^\r\n]+\s+ICON\s+[^\r\n]*\.ico\s*$'
+$verifiedLines = @(Get-Content -LiteralPath $runnerRc)
+$iconDeclarations = @(
+  $verifiedLines | Where-Object {
+    $_ -match '^\s*\S+\s+ICON\s+".*\.ico"\s*$'
+  }
 )
 if ($iconDeclarations.Count -ne 1) {
   throw "Runner.rc must contain exactly one ICO resource declaration; found $($iconDeclarations.Count)."
 }
 
-$canonicalDeclaration = '(?im)^IDI_APP_ICON\s+ICON\s+"resources/app_icon\.ico"\s*$'
-if ($verifiedResourceText -notmatch $canonicalDeclaration) {
-  throw 'Runner.rc must use the normalized resources/app_icon.ico path.'
+$canonicalDeclaration = 'IDI_APP_ICON ICON "resources/app_icon.ico"'
+$canonicalMatches = @(
+  $verifiedLines | ForEach-Object { $_.Trim() } | Where-Object { $_ -ceq $canonicalDeclaration }
+)
+if ($canonicalMatches.Count -ne 1) {
+  throw 'Runner.rc must use the normalized resources/app_icon.ico path exactly once.'
 }
-if ($verifiedResourceText -match '(?i)bpp_icon\.ico') {
+if (($verifiedLines -join [Environment]::NewLine) -match '(?i)bpp_icon\.ico') {
   throw "Runner.rc still contains a legacy bpp_icon.ico reference."
 }
 
-$iconReferences = [regex]::Matches($verifiedResourceText, '(?i)"([^"]+\.ico)"')
+$iconReferences = [regex]::Matches($iconDeclarations[0], '"([^"]+\.ico)"')
 if ($iconReferences.Count -ne 1) {
   throw "Runner.rc must contain exactly one quoted ICO path; found $($iconReferences.Count)."
 }
-foreach ($match in $iconReferences) {
-  $relativePath = $match.Groups[1].Value.Replace('/', '\')
-  $resolvedPath = Join-Path (Split-Path -Parent $runnerRc) $relativePath
-  if (-not (Test-Path -LiteralPath $resolvedPath -PathType Leaf)) {
-    throw "Runner.rc references a missing ICO resource: '$relativePath' (resolved: $resolvedPath)"
-  }
-  Write-Host "Verified Runner.rc resource: $relativePath"
+$relativePath = $iconReferences[0].Groups[1].Value.Replace('/', '\')
+$resolvedPath = Join-Path (Split-Path -Parent $runnerRc) $relativePath
+if (-not (Test-Path -LiteralPath $resolvedPath -PathType Leaf)) {
+  throw "Runner.rc references a missing ICO resource: '$relativePath' (resolved: $resolvedPath)"
 }
+Write-Host "Verified Runner.rc resource: $relativePath"
 
 Write-Host "Verified normalized Windows icon resources: $ico"
 Write-Host "XP-P323B icon generated for Flutter Runner, installer and MSIX."

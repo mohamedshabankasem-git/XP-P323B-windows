@@ -40,6 +40,10 @@ public sealed class VirtualPrinterBackgroundTask : IBackgroundTask
             if (!string.Equals(contentType, "application/oxps", StringComparison.OrdinalIgnoreCase))
                 throw new NotSupportedException($"Unsupported print payload: {contentType}");
 
+            var printTicket = args.GetJobPrintTicket();
+            var ticketXml = printTicket.XmlNode.GetXml();
+            var paperWidth = ticketXml.Contains("Roll80mm", StringComparison.OrdinalIgnoreCase) ? 576 : 384;
+
             jobId = Guid.NewGuid().ToString("N");
             var jobsFolder = await ApplicationData.Current.LocalFolder.CreateFolderAsync(
                 "VirtualPrinterJobs", CreationCollisionOption.OpenIfExists);
@@ -49,7 +53,6 @@ public sealed class VirtualPrinterBackgroundTask : IBackgroundTask
             using (var output = await pdfFile.OpenAsync(FileAccessMode.ReadWrite))
             {
                 var converter = args.GetPdlConverter(PrintWorkflowPdlConversionType.XpsToPdf);
-                var printTicket = args.GetJobPrintTicket();
                 var input = args.SourceContent.GetInputStream();
                 var outputStream = output.GetOutputStreamAt(0);
                 await converter.ConvertPdlAsync(printTicket, input, outputStream);
@@ -61,6 +64,7 @@ public sealed class VirtualPrinterBackgroundTask : IBackgroundTask
                 id = jobId,
                 createdUtc = DateTimeOffset.UtcNow,
                 contentType,
+                paperWidth,
                 convertedFile = pdfFile.Name,
                 state = "captured",
                 packageFamilyName = Package.Current.Id.FamilyName

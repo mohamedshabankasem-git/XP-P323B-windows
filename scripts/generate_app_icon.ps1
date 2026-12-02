@@ -26,7 +26,7 @@ Copy-Item -LiteralPath $ico -Destination (Join-Path $repoRoot "assets\app_icon.i
 foreach ($size in @(50,150,44)) {
   $file = switch ($size) { 50 { "StoreLogo.png" } 150 { "Square150x150Logo.png" } 44 { "Square44x44Logo.png" } }
   $target = Join-Path $msixAssets $file
-  & $magick.Source -background none $svg -resize "${size}x${size}" $target
+  & $magickPath -background none $svg -resize "${size}x${size}" $target
   if ($LASTEXITCODE -ne 0 -or -not (Test-Path $target -PathType Leaf)) { throw "Failed to generate MSIX icon asset: $file" }
 }
 $runnerRc = Join-Path $repoRoot "windows\runner\Runner.rc"

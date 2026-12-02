@@ -18,7 +18,13 @@ void main(List<String> args) {
   WidgetsFlutterBinding.ensureInitialized();
   const hiddenFlag = '--direct-print-hidden';
   final hiddenDirectPrint = args.contains(hiddenFlag);
-  final widthArgument = args.where((arg) => arg.startsWith('--paper-width=')).firstOrNull;
+  String? widthArgument;
+  for (final arg in args) {
+    if (arg.startsWith('--paper-width=')) {
+      widthArgument = arg;
+      break;
+    }
+  }
   final forcedPaperWidth = widthArgument == null
       ? null
       : int.tryParse(widthArgument.substring('--paper-width='.length));

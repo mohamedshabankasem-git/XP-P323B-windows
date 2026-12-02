@@ -57,6 +57,53 @@ jobs:
         shell: pwsh
         run: ./scripts/generate_app_icon.ps1
 
+      # Reconcile every ICO path in the generated resource script immediately before RC compilation.
+      # Keep a compatibility alias for Flutter templates that still request bpp_icon.ico.
+      - name: Validate and stage Windows runner icon resources
+        shell: pwsh
+        run: |
+          $runnerDir = Join-Path $env:GITHUB_WORKSPACE "windows/runner"
+          $resourcesDir = Join-Path $runnerDir "resources"
+          $runnerRc = Join-Path $runnerDir "Runner.rc"
+          $appIcon = Join-Path $resourcesDir "app_icon.ico"
+          $legacyIcon = Join-Path $resourcesDir "bpp_icon.ico"
+
+          foreach ($path in @($runnerRc, $appIcon)) {
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+              throw "Required Windows runner resource is missing: $path"
+            }
+          }
+
+          # Both names contain the exact same artwork; this avoids depending on
+          # the Flutter template's resource identifier or icon filename.
+          Copy-Item -LiteralPath $appIcon -Destination $legacyIcon -Force
+
+          $resourceText = Get-Content -LiteralPath $runnerRc -Raw
+          $resourceText = [regex]::Replace($resourceText, '(?i)bpp_icon\.ico', 'app_icon.ico')
+          Set-Content -LiteralPath $runnerRc -Value $resourceText -Encoding utf8
+
+          $remainingLegacyRefs = [regex]::Matches((Get-Content -LiteralPath $runnerRc -Raw), '(?i)bpp_icon\.ico')
+          if ($remainingLegacyRefs.Count -gt 0) {
+            throw "Runner.rc still contains $($remainingLegacyRefs.Count) bpp_icon.ico reference(s)."
+          }
+
+          $resourceText = Get-Content -LiteralPath $runnerRc -Raw
+          $iconRefs = [regex]::Matches($resourceText, '(?i)"([^"]+\.ico)"')
+          if ($iconRefs.Count -eq 0) {
+            throw "Runner.rc contains no quoted ICO resource paths."
+          }
+
+          foreach ($match in $iconRefs) {
+            $relativePath = $match.Groups[1].Value.Replace('/', '\\')
+            $resolvedPath = Join-Path $runnerDir $relativePath
+            if (-not (Test-Path -LiteralPath $resolvedPath -PathType Leaf)) {
+              throw "Runner.rc references a missing ICO resource: '$relativePath' (resolved: $resolvedPath)"
+            }
+            Write-Host "Verified Runner.rc resource: $relativePath"
+          }
+
+          Write-Host "All Runner.rc ICO references exist before flutter build."
+
       - name: Build Flutter Windows release
         shell: pwsh
         run: |

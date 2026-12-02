@@ -32,21 +32,30 @@ if ($window -notmatch 'RegisterXpPrinterBridge') {
   $window = $window.Replace($needle, $needle + "`r`n  RegisterXpPrinterBridge(flutter_controller_->engine()->messenger());")
 }
 # Suppress the native Flutter top-level window for silent virtual-printer jobs.
-# The Dart entry point receives the same flag and performs the ESC/POS print before exit.
+# Flutter 3.50.x shows the window from the first-frame callback (this->Show()).
+# Older templates may call Win32Window::Show() directly; support both forms.
 if ($window -notmatch 'direct-print-hidden') {
   if ($window -notmatch '#include <cwchar>') {
     $window = $window.Replace('#include "flutter_window.h"', '#include "flutter_window.h"' + "`r`n#include <cwchar>")
   }
-  # Flutter's generated runner delegates visibility to Win32Window::Show().
-  # Guard that call here; the generated FlutterWindow implementation does not
-  # contain a direct ::ShowWindow(GetHandle(), ...) invocation.
-  $showCall = '  Win32Window::Show();'
-  if (-not $window.Contains($showCall)) {
-    throw "Could not locate Win32Window::Show() in FlutterWindow::Show() to configure hidden printing."
+
+  $showPatterns = @(
+    'this->Show();',
+    'Win32Window::Show();'
+  )
+  $matched = $false
+  foreach ($showCall in $showPatterns) {
+    if ($window.Contains($showCall)) {
+      $replacement = 'if (wcsstr(::GetCommandLineW(), L"--direct-print-hidden") == nullptr) {' + "`r`n" +
+        '    ' + $showCall + "`r`n" + '  }'
+      $window = $window.Replace($showCall, $replacement)
+      $matched = $true
+      break
+    }
   }
-  $replacement = '  if (wcsstr(::GetCommandLineW(), L"--direct-print-hidden") == nullptr) {' + "`r`n" +
-    '    Win32Window::Show();' + "`r`n" + '  }'
-  $window = $window.Replace($showCall, $replacement)
+  if (-not $matched) {
+    throw "Could not locate Flutter's first-frame window show call (this->Show or Win32Window::Show)."
+  }
 }
 Set-Content -Path $windowPath -Value $window -Encoding utf8
 

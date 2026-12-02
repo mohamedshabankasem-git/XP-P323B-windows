@@ -15,6 +15,12 @@
       <psk:MediaSizeHeight psf2:psftype="ScoredProperty" xsi:type="xsd:integer">1000000</psk:MediaSizeHeight>
       <psk:MediaSizeWidth psf2:psftype="ScoredProperty" xsi:type="xsd:integer">58000</psk:MediaSizeWidth>
     </xp:Roll58mm>
+    <xp:Roll58mm400 psf2:psftype="Option">
+      <psk:DisplayName psf2:psftype="Property" xsi:type="xsd:string">58 mm Roll (400 dots)</psk:DisplayName>
+      <psk12:PortraitImageableSize psf2:psftype="Property" xsi:type="psf2:ImageableAreaType">0,0,58000,1000000</psk12:PortraitImageableSize>
+      <psk:MediaSizeHeight psf2:psftype="ScoredProperty" xsi:type="xsd:integer">1000000</psk:MediaSizeHeight>
+      <psk:MediaSizeWidth psf2:psftype="ScoredProperty" xsi:type="xsd:integer">58000</psk:MediaSizeWidth>
+    </xp:Roll58mm400>
     <xp:Roll80mm psf2:psftype="Option">
       <psk:DisplayName psf2:psftype="Property" xsi:type="xsd:string">80 mm Roll</psk:DisplayName>
       <psk12:PortraitImageableSize psf2:psftype="Property" xsi:type="psf2:ImageableAreaType">0,0,80000,1000000</psk12:PortraitImageableSize>

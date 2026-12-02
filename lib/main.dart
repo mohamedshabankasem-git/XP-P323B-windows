@@ -15,8 +15,16 @@ import 'printer/raster_print.dart';
 
 const _driverPage = 'https://www.xprintertech.com/kiosk-mecha/xp-p323b';
 
-void main(List<String> args) {
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  await windowManager.ensureInitialized();
+  final hasIncomingPrintJob = args.isNotEmpty && args.first.trim().isNotEmpty;
+  if (hasIncomingPrintJob) {
+    await windowManager.waitUntilReadyToShow(
+      const WindowOptions(skipTaskbar: true),
+      () async => windowManager.hide(),
+    );
+  }
   runApp(XpPrinterWindowsApp(
     initialFilePath: args.isEmpty ? null : args.first,
   ));

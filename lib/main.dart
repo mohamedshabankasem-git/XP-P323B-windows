@@ -103,9 +103,11 @@ class _PrinterHomePageState extends State<PrinterHomePage> {
 
   Future<void> _loadPrintPreferences() async {
     final preferences = await SharedPreferences.getInstance();
+    final directPrint = preferences.getBool('directPrintOnOpen') ?? false;
+    await _writeDirectPrintRegistry(directPrint);
     if (!mounted) return;
     setState(() {
-      _directPrintOnOpen = preferences.getBool('directPrintOnOpen') ?? false;
+      _directPrintOnOpen = directPrint;
       _connection = preferences.getString('printerConnection') ?? _connection;
       _savedUsbPrinterName = preferences.getString('usbPrinterName');
       _savedBluetoothPort = preferences.getString('bluetoothPrinterPort');
@@ -137,6 +139,25 @@ class _PrinterHomePageState extends State<PrinterHomePage> {
     setState(() => _directPrintOnOpen = value);
     final preferences = await SharedPreferences.getInstance();
     await preferences.setBool('directPrintOnOpen', value);
+    await _writeDirectPrintRegistry(value);
+  }
+
+  Future<void> _writeDirectPrintRegistry(bool value) async {
+    if (!Platform.isWindows) return;
+    final result = await Process.run('reg.exe', [
+      'add',
+      r'HKCU\Software\XP-P323B\Windows',
+      '/v',
+      'DirectPrintOnOpen',
+      '/t',
+      'REG_DWORD',
+      '/d',
+      value ? '1' : '0',
+      '/f',
+    ], runInShell: true);
+    if (result.exitCode != 0) {
+      throw StateError('تعذر حفظ إعداد الطباعة المباشرة في Windows Registry.');
+    }
   }
 
   Future<void> _printDocumentDirectly(

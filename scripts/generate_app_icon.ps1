@@ -33,25 +33,17 @@ $runnerRc = Join-Path $repoRoot "windows\runner\Runner.rc"
 if (-not (Test-Path $runnerRc)) { throw "Flutter Runner.rc was not generated." }
 $resourceText = Get-Content -LiteralPath $runnerRc -Raw
 $iconResourceLine = 'IDI_APP_ICON ICON "resources\app_icon.ico"'
-if ($resourceText -match '(?im)^\s*IDI_APP_ICON\s+ICON\s+[^\r\n]*
-Write-Host "XP-P323B icon generated for Flutter Runner, installer and MSIX."
-) {
-  # Normalize Flutter template variants (including escaped or forward-slash paths).
-  $resourceText = [regex]::Replace(
-    $resourceText,
-    '(?im)^\s*IDI_APP_ICON\s+ICON\s+[^\r\n]*
-Write-Host "XP-P323B icon generated for Flutter Runner, installer and MSIX."
-,
-    $iconResourceLine
-  )
+$iconPattern = '(?im)^\s*IDI_APP_ICON\s+ICON\s+[^\r\n]*$'
+if ($resourceText -match $iconPattern) {
+  # Normalize any existing Flutter runner icon declaration.
+  $resourceText = [regex]::Replace($resourceText, $iconPattern, $iconResourceLine)
 } else {
-  # Some Flutter runner templates omit the icon resource declaration.
+  # Add the icon declaration when the generated Flutter template omits it.
   $resourceText = $resourceText.TrimEnd() + [Environment]::NewLine + $iconResourceLine + [Environment]::NewLine
 }
 Set-Content -LiteralPath $runnerRc -Value $resourceText -Encoding utf8
-if ((Get-Content -LiteralPath $runnerRc -Raw) -notmatch '(?im)^\s*IDI_APP_ICON\s+ICON\s+"resources\\app_icon\.ico"\s*
-Write-Host "XP-P323B icon generated for Flutter Runner, installer and MSIX."
-) {
+$verifiedResourceText = Get-Content -LiteralPath $runnerRc -Raw
+if ($verifiedResourceText -notmatch '(?im)^\s*IDI_APP_ICON\s+ICON\s+"resources\\app_icon\.ico"\s*$') {
   throw "Failed to configure Runner.rc to use resources\app_icon.ico."
 }
 Write-Host "XP-P323B icon generated for Flutter Runner, installer and MSIX."

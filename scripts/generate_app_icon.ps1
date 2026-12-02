@@ -44,24 +44,19 @@ if ($resourceText -match $iconPattern) {
   $resourceText = $resourceText.TrimEnd() + [Environment]::NewLine + $iconResourceLine + [Environment]::NewLine
 }
 Set-Content -LiteralPath $runnerRc -Value $resourceText -Encoding utf8
-# Flutter 3.50.x may add a second BPP icon resource. The Windows resource
-# compiler resolves these paths from the generated build runner directory,
-# where only the primary app icon is guaranteed to be staged by Flutter.
-# Point every BPP icon resource at the same primary icon to avoid a missing
-# resources\\bpp_icon.ico build failure.
+# Flutter 3.50.x may add a second BPP icon resource. Point it at the
+# primary icon as well, so the resource compiler never needs a separate file.
 $resourceText = [regex]::Replace(
   $resourceText,
-  '(?im)^(\\s*\\w*BPP\\w*\\s+ICON\\s+)"[^"]*bpp_icon\\.ico"\\s*
-,
-  '$1"resources\\app_icon.ico"'
+  '(?im)(\w*BPP\w*\s+ICON\s+)"[^"]*bpp_icon\.ico"',
+  '$1"resources\app_icon.ico"'
 )
 Set-Content -LiteralPath $runnerRc -Value $resourceText -Encoding utf8
 $verifiedResourceText = Get-Content -LiteralPath $runnerRc -Raw
-if ($verifiedResourceText -notmatch '(?im)^\\s*IDI_APP_ICON\\s+ICON\\s+"resources\\\\app_icon\\.ico"\\s*
-) {
-  throw "Failed to configure Runner.rc to use resources\\app_icon.ico."
+if ($verifiedResourceText -notmatch '(?im)IDI_APP_ICON\s+ICON\s+"resources\\app_icon\.ico"') {
+  throw "Failed to configure Runner.rc to use resources\app_icon.ico."
 }
-if ($verifiedResourceText -match '(?im)bpp_icon\\.ico') {
+if ($verifiedResourceText -match '(?im)bpp_icon\.ico') {
   throw "Runner.rc still contains an unresolved bpp_icon.ico resource reference."
 }
 Write-Host "XP-P323B icon generated for Flutter Runner, installer and MSIX."

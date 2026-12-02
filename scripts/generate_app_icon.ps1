@@ -22,6 +22,8 @@ $ico = Join-Path $runnerResources "app_icon.ico"
 & $magickPath -background none $svg -define "icon:auto-resize=256,128,64,48,32,16" $ico
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path $ico -PathType Leaf)) { throw "Failed to generate Windows application ICO." }
 Copy-Item -LiteralPath $ico -Destination (Join-Path $repoRoot "assets\app_icon.ico") -Force
+# Flutter 3.50.x Runner.rc may reference bpp_icon.ico; back it with the same unified icon.
+Copy-Item -LiteralPath $ico -Destination (Join-Path $runnerResources "bpp_icon.ico") -Force
 
 foreach ($size in @(50,150,44)) {
   $file = switch ($size) { 50 { "StoreLogo.png" } 150 { "Square150x150Logo.png" } 44 { "Square44x44Logo.png" } }

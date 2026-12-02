@@ -14,7 +14,7 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=admin
 ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
-MinVersion=10.0.26100
+MinVersion=10.0.22621
 OutputDir=..\dist
 OutputBaseFilename=XP-P323B-Setup
 Compression=lzma2
@@ -25,6 +25,15 @@ CloseApplications=yes
 RestartApplications=no
 ChangesAssociations=yes
 UninstallDisplayIcon={app}\{#MyAppExeName}
+
+[Code]
+function IsWindowsBuild26100OrNewer: Boolean;
+var
+  Major, Minor, Build: Cardinal;
+begin
+  Result := GetWindowsVersionEx(Major, Minor, Build) and
+    ((Major > 10) or ((Major = 10) and (Build >= 26100)));
+end;
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"

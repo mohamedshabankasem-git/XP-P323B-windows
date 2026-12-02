@@ -18,18 +18,26 @@ void main(List<String> args) {
   WidgetsFlutterBinding.ensureInitialized();
   const hiddenFlag = '--direct-print-hidden';
   final hiddenDirectPrint = args.contains(hiddenFlag);
+  final widthArgument = args.where((arg) => arg.startsWith('--paper-width=')).firstOrNull;
+  final forcedPaperWidth = widthArgument == null
+      ? null
+      : int.tryParse(widthArgument.substring('--paper-width='.length));
   final paths = args.where((arg) => !arg.startsWith('--')).toList();
   runApp(XpPrinterWindowsApp(
     initialFilePath: paths.isEmpty ? null : paths.first,
     hiddenDirectPrint: hiddenDirectPrint,
+    forcedPaperWidth: forcedPaperWidth == 384 || forcedPaperWidth == 576
+        ? forcedPaperWidth
+        : null,
   ));
 }
 
 class XpPrinterWindowsApp extends StatelessWidget {
-  const XpPrinterWindowsApp({super.key, this.initialFilePath, this.hiddenDirectPrint = false});
+  const XpPrinterWindowsApp({super.key, this.initialFilePath, this.hiddenDirectPrint = false, this.forcedPaperWidth});
 
   final String? initialFilePath;
   final bool hiddenDirectPrint;
+  final int? forcedPaperWidth;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -40,15 +48,16 @@ class XpPrinterWindowsApp extends StatelessWidget {
           colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1769AA)),
           scaffoldBackgroundColor: const Color(0xFFF4F6F8),
         ),
-        home: PrinterHomePage(initialFilePath: initialFilePath, hiddenDirectPrint: hiddenDirectPrint),
+        home: PrinterHomePage(initialFilePath: initialFilePath, hiddenDirectPrint: hiddenDirectPrint, forcedPaperWidth: forcedPaperWidth),
       );
 }
 
 class PrinterHomePage extends StatefulWidget {
-  const PrinterHomePage({super.key, this.initialFilePath, this.hiddenDirectPrint = false});
+  const PrinterHomePage({super.key, this.initialFilePath, this.hiddenDirectPrint = false, this.forcedPaperWidth});
 
   final String? initialFilePath;
   final bool hiddenDirectPrint;
+  final int? forcedPaperWidth;
 
   @override
   State<PrinterHomePage> createState() => _PrinterHomePageState();
@@ -80,6 +89,7 @@ class _PrinterHomePageState extends State<PrinterHomePage> {
   }
 
   int get _paperWidth {
+    if (widget.forcedPaperWidth != null) return widget.forcedPaperWidth!;
     if (_paper == '58 mm - 400 dots') return 400;
     if (_paper == '80 mm') return 576;
     return 384;

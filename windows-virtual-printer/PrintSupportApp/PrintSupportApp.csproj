@@ -26,7 +26,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Tasks\Tasks.csproj" />
-    <ProjectReference Include="..\XpJobBroker\XpJobBroker.csproj" ReferenceOutputAssembly="false" />
     <Content Include="$(BrokerPublishDir)**\*">
       <Link>XpJobBroker\%(RecursiveDir)%(Filename)%(Extension)</Link>
       <TargetPath>XpJobBroker\%(RecursiveDir)%(Filename)%(Extension)</TargetPath>
